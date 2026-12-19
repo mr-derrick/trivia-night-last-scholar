@@ -7,6 +7,16 @@ function normalizeBaseUrl(raw: string): string {
   return `https://${trimmed}`;
 }
 
+export function isIosNative(): boolean {
+  try {
+    const cap = (window as any).Capacitor;
+    if (cap?.getPlatform?.() === 'ios') return true;
+    return window.location.protocol === 'capacitor:';
+  } catch {
+    return false;
+  }
+}
+
 export function getRelayBaseUrl(): string {
   try {
     const stored = window.localStorage.getItem(RELAY_STORAGE_KEY);
@@ -33,7 +43,9 @@ export function setRelayBaseUrl(raw: string): string {
 }
 
 export function getApiBaseUrl(): string {
-  return getRelayBaseUrl();
+  const relay = getRelayBaseUrl();
+  if (relay) return relay;
+  return isIosNative() ? 'http://127.0.0.1:3000' : '';
 }
 
 export function buildWsUrl(role: 'host' | 'player', roomCode: string): string {
@@ -42,6 +54,9 @@ export function buildWsUrl(role: 'host' | 'player', roomCode: string): string {
   if (relay) {
     const wsBase = relay.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
     return `${wsBase}/ws?role=${role}&room=${cleanRoom}`;
+  }
+  if (isIosNative()) {
+    return `ws://127.0.0.1:3000/ws?role=${role}&room=${cleanRoom}`;
   }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${protocol}//${window.location.host}/ws?role=${role}&room=${cleanRoom}`;
