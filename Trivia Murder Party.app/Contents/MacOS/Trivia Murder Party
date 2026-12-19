@@ -1,0 +1,67 @@
+#!/bin/bash
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+
+PROJECT_DIR="/Users/cyrilynpamunag/.gemini/antigravity/scratch/trivia-murder-party"
+PORT_FILE="/tmp/trivia-murder-party.port"
+LOG_FILE="/tmp/trivia-murder-party-server.log"
+
+show_error() {
+  osascript -e "display dialog \"$1\" with title \"Trivia Murder Party\" buttons {\"OK\"} default button \"OK\" with icon stop" >/dev/null 2>&1
+}
+
+is_our_server() {
+  local p="$1"
+  [ -n "$p" ] && curl -sf "http://localhost:${p}/api/network-info" 2>/dev/null | grep -q "trivia-murder-party-classroom"
+}
+
+if [ ! -d "$PROJECT_DIR" ]; then
+  show_error "Project folder not found at $PROJECT_DIR."
+  exit 1
+fi
+
+cd "$PROJECT_DIR" || exit 1
+
+if ! command -v node >/dev/null 2>&1; then
+  show_error "Node.js is not installed on this Mac. Please install Node.js LTS from https://nodejs.org and try again."
+  exit 1
+fi
+
+ACTIVE_PORT=""
+if [ -f "$PORT_FILE" ]; then
+  CANDIDATE=$(cat "$PORT_FILE" 2>/dev/null)
+  if is_our_server "$CANDIDATE"; then
+    ACTIVE_PORT="$CANDIDATE"
+  fi
+fi
+
+if [ -z "$ACTIVE_PORT" ] && is_our_server 3456; then
+  ACTIVE_PORT="3456"
+fi
+
+if [ -z "$ACTIVE_PORT" ]; then
+  if [ ! -d "node_modules" ] || [ ! -d "dist" ]; then
+    show_error "Game build files are missing in $PROJECT_DIR. Please run npm install and npm run build first."
+    exit 1
+  fi
+
+  rm -f "$PORT_FILE"
+  nohup node server/index.js > "$LOG_FILE" 2>&1 &
+
+  for _ in $(seq 1 40); do
+    if [ -f "$PORT_FILE" ]; then
+      CANDIDATE=$(cat "$PORT_FILE" 2>/dev/null)
+      if is_our_server "$CANDIDATE"; then
+        ACTIVE_PORT="$CANDIDATE"
+        break
+      fi
+    fi
+    sleep 0.2
+  done
+
+  if [ -z "$ACTIVE_PORT" ]; then
+    show_error "Could not start the offline classroom server. Check ${LOG_FILE} for details."
+    exit 1
+  fi
+fi
+
+open "http://localhost:${ACTIVE_PORT}"

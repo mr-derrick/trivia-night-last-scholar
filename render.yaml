@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: trivia-night-last-scholar
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: node server/index.js
+    envVars:
+      - key: PORT
+        value: 3000

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Trivia Night: Last Scholar</string>
+    <string name="title_activity_main">Trivia Night: Last Scholar</string>
+    <string name="package_name">com.lastscholar.trivianight</string>
+    <string name="custom_url_scheme">com.lastscholar.trivianight</string>
+</resources>
