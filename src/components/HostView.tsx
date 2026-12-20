@@ -4,7 +4,7 @@ import { DEFAULT_FINAL_ROUNDS, loadQuizStore } from '../data/defaultQuizzes';
 import { generateQrSvg } from '../utils/qr';
 import { sfx } from '../utils/sfx';
 import { choreographEntrance } from '../utils/motion';
-import { buildWsUrl, getApiBaseUrl, getRelayBaseUrl, setRelayBaseUrl } from '../utils/wsClient';
+import { buildWsUrl } from '../utils/wsClient';
 import { usePwaInstall } from '../utils/pwa';
 import { shuffleQuizForGame } from '../utils/shuffleQuiz';
 import { AnimatedVoxelChalice, CHALICE_NAMES } from './AnimatedVoxelChalice';
@@ -97,8 +97,6 @@ export const HostView: React.FC<HostViewProps> = ({ onOpenEditor }) => {
   const [ambientMuted, setAmbientMuted] = useState(() => sfx.isMusicMuted());
   const [sfxVol, setSfxVol] = useState(() => sfx.getSfxVolume());
   const [musicVol, setMusicVol] = useState(() => sfx.getMusicVolume());
-  const [relayInput, setRelayInput] = useState(() => getRelayBaseUrl());
-  const [relayTick, setRelayTick] = useState(0);
   const [gameOverRevealCount, setGameOverRevealCount] = useState(0);
   const [championRevealed, setChampionRevealed] = useState(false);
   const [confirmLobbyMode, setConfirmLobbyMode] = useState<'same_room' | 'new_room' | null>(null);
@@ -861,22 +859,17 @@ export const HostView: React.FC<HostViewProps> = ({ onOpenEditor }) => {
   };
 
   useEffect(() => {
-    const apiBase = getApiBaseUrl();
-    fetch(`${apiBase}/api/network-info`)
+    fetch('/api/network-info')
       .then((res) => (res.ok ? res.json() : null))
       .then((info) => {
         if (info?.url && !info.url.includes('localhost')) {
           setLanBaseUrl(info.url);
-        } else if (apiBase) {
-          setLanBaseUrl(apiBase);
         }
         if (info?.localUrl) {
           setLocalBaseUrl(info.localUrl);
         }
       })
-      .catch(() => {
-        if (apiBase) setLanBaseUrl(apiBase);
-      });
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -1140,7 +1133,7 @@ export const HostView: React.FC<HostViewProps> = ({ onOpenEditor }) => {
       if (engineRef.current.timerId) window.clearInterval(engineRef.current.timerId);
       engineRef.current.ws?.close();
     };
-  }, [roomCode, relayTick]);
+  }, [roomCode]);
 
   const addBots = (count = 5) => {
     const e = engineRef.current;
@@ -1479,8 +1472,7 @@ export const HostView: React.FC<HostViewProps> = ({ onOpenEditor }) => {
   }, [syncState.phase]);
 
   const isLoopback = (url: string) => url.includes('localhost') || url.includes('127.0.0.1');
-  const configuredRelay = getRelayBaseUrl();
-  const activeBaseUrl = configuredRelay || (!isLoopback(lanBaseUrl) ? lanBaseUrl : localBaseUrl || lanBaseUrl);
+  const activeBaseUrl = !isLoopback(lanBaseUrl) ? lanBaseUrl : localBaseUrl || lanBaseUrl;
   const joinUrl = `${activeBaseUrl}/?join=${roomCode}`;
   const qrSvg = generateQrSvg(joinUrl, 156);
   const connectedCount = syncState.players.filter((p) => p.connected).length;
@@ -2391,41 +2383,6 @@ export const HostView: React.FC<HostViewProps> = ({ onOpenEditor }) => {
             aria-label="Sound Effects Volume"
             style={{ width: '100%', accentColor: 'var(--crimson)' }}
           />
-        </div>
-
-        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-            Tablet Relay URL (optional)
-          </label>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <input
-              type="url"
-              placeholder="https://your-server.onrender.com"
-              value={relayInput}
-              onChange={(e) => setRelayInput(e.target.value)}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                fontSize: '0.78rem',
-                padding: '6px 8px',
-                borderRadius: 8,
-                background: 'var(--bg-elevated)',
-                color: 'var(--text-primary)',
-                border: '1px solid var(--border-strong)'
-              }}
-            />
-            <button
-              className="btn btn-sm btn-secondary"
-              onClick={() => {
-                const saved = setRelayBaseUrl(relayInput);
-                setRelayInput(saved);
-                setPeerReady(false);
-                setRelayTick((t) => t + 1);
-              }}
-            >
-              Save
-            </button>
-          </div>
         </div>
       </div>
 

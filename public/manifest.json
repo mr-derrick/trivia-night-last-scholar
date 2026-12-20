@@ -2,21 +2,28 @@
   "id": "/",
   "name": "Trivia Night: Last Scholar",
   "short_name": "Last Scholar",
-  "description": "Offline-ready classroom review game show powered by Mr. D.",
+  "description": "Offline-ready trivia party game show powered by Mr. D.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#0b0c10",
   "theme_color": "#0b0c10",
   "icons": [
     {
-      "src": "/mr-d-icon.png",
-      "sizes": "192x192 512x512 1024x1024",
+      "src": "/icon-192x192.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/mr-d-icon.png",
+      "src": "/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

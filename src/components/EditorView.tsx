@@ -106,10 +106,24 @@ export const EditorView: React.FC<EditorViewProps> = ({ onBack }) => {
   const exportQuiz = () => {
     if (!selectedQuiz) return;
     const blob = new Blob([JSON.stringify(selectedQuiz, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = `${selectedQuiz.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
     a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportBackup = () => {
+    const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const dateTag = new Date().toISOString().slice(0, 10);
+    a.download = `last-scholar-backup-${dateTag}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Full backup (.json) downloaded!');
   };
 
   const importQuiz = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -120,12 +134,31 @@ export const EditorView: React.FC<EditorViewProps> = ({ onBack }) => {
     reader.onload = () => {
       try {
         const raw = JSON.parse(String(reader.result));
-        let candidate: any = raw;
-        if (Array.isArray(raw)) {
-          candidate = { title: file.name.replace(/\.json$/i, ''), questions: raw };
-        } else if (raw && Array.isArray(raw.quizzes) && raw.quizzes.length > 0) {
-          candidate = raw.quizzes[0];
+        if (raw && Array.isArray(raw.quizzes) && raw.quizzes.length > 0) {
+          const importedQuizzes = raw.quizzes
+            .map((q: any, i: number) => sanitizeQuiz(q, i))
+            .filter((q: Quiz | null): q is Quiz => q !== null);
+          if (importedQuizzes.length === 0) {
+            showToast('Invalid backup JSON: no valid quizzes found.');
+            return;
+          }
+          const byId = new Map(store.quizzes.map((q) => [q.id, q]));
+          for (const q of importedQuizzes) {
+            byId.set(q.id, q);
+          }
+          const merged = Array.from(byId.values());
+          const nextActive =
+            typeof raw.activeQuizId === 'string' && byId.has(raw.activeQuizId)
+              ? raw.activeQuizId
+              : store.activeQuizId;
+          const next: QuizStore = { activeQuizId: nextActive, quizzes: merged };
+          setSelectedId(importedQuizzes[0].id);
+          commitStore(next, `Restored ${importedQuizzes.length} quiz${importedQuizzes.length === 1 ? '' : 'zes'} from backup!`);
+          return;
         }
+        const candidate: any = Array.isArray(raw)
+          ? { title: file.name.replace(/\.json$/i, ''), questions: raw }
+          : raw;
         const sanitized = sanitizeQuiz(candidate);
         if (!sanitized) {
           showToast('Invalid quiz JSON: needs a questions array.');
@@ -163,6 +196,9 @@ export const EditorView: React.FC<EditorViewProps> = ({ onBack }) => {
               Export .json
             </button>
           )}
+          <button className="btn btn-secondary btn-sm" onClick={exportBackup} title="Download full backup of all quizzes">
+            Backup All .json
+          </button>
           <button
             className="btn btn-gold btn-sm"
             disabled={!selectedQuiz || selectedQuiz.id === store.activeQuizId}
@@ -329,18 +365,21 @@ export const EditorView: React.FC<EditorViewProps> = ({ onBack }) => {
                     }}
                   >
                     <div>
-                      <strong style={{ fontSize: '0.95rem' }}>JSON Quiz Files</strong>
+                      <strong style={{ fontSize: '0.95rem' }}>JSON Quiz &amp; Full Backup Files</strong>
                       <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-                        Import a formatted `.json` quiz file or export this quiz to share/edit.
+                        All quizzes are saved locally in your browser. Export or import a `.json` quiz or full backup so your data is never lost.
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: 8 }}>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       <label className="btn btn-gold btn-sm" style={{ cursor: 'pointer' }}>
                         Import .json
                         <input type="file" accept=".json" style={{ display: 'none' }} onChange={importQuiz} />
                       </label>
                       <button className="btn btn-secondary btn-sm" onClick={exportQuiz}>
-                        Export .json
+                        Export Quiz .json
+                      </button>
+                      <button className="btn btn-secondary btn-sm" onClick={exportBackup}>
+                        Export Full Backup .json
                       </button>
                     </div>
                   </div>
