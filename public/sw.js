@@ -1,14 +1,14 @@
-const CACHE_NAME = 'last-scholar-v2';
+const CACHE_NAME = 'last-scholar-v3';
 const PRECACHE_URLS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/icon-192x192.png',
-  '/icon-512x512.png',
-  '/apple-touch-icon.png',
-  '/mr-d-icon.png',
-  '/characters.png',
-  '/math-blitz-icon.png'
+  './',
+  './index.html',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png',
+  './mr-d-icon.png',
+  './characters.png',
+  './math-blitz-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -43,11 +43,13 @@ self.addEventListener('fetch', (event) => {
         .then((res) => {
           if (res && res.status === 200) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
           }
           return res;
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() =>
+          caches.match('./index.html').then((r) => r || caches.match('./'))
+        )
     );
     return;
   }

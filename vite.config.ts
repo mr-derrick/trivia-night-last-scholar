@@ -11,8 +11,8 @@ function collectDistFiles(dir: string, baseDir: string): string[] {
     if (entry.isDirectory()) {
       urls.push(...collectDistFiles(full, baseDir));
     } else if (entry.isFile()) {
-      const rel = '/' + path.relative(baseDir, full).replace(/\\/g, '/');
-      if (rel === '/sw.js' || rel.endsWith('.map')) continue;
+      const rel = './' + path.relative(baseDir, full).replace(/\\/g, '/');
+      if (rel === './sw.js' || rel.endsWith('.map')) continue;
       urls.push(rel);
     }
   }
@@ -29,7 +29,7 @@ function pwaPrecachePlugin(): Plugin {
       if (!fs.existsSync(swPath)) return;
 
       const files = collectDistFiles(distDir, distDir).sort();
-      const precacheUrls = Array.from(new Set(['/', ...files]));
+      const precacheUrls = Array.from(new Set(['./', ...files]));
       const cacheName = `last-scholar-${Date.now()}`;
 
       let swContent = fs.readFileSync(swPath, 'utf-8');

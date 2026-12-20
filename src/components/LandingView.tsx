@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { LobbyVoxelBg } from './LobbyVoxelBg';
 import { IconEdit, IconMusic, IconPlay, IconVolumeOff, IconVolumeOn, IconX } from './Icons';
 import { sfx } from '../utils/sfx';
+import { exportQuizStoreBackup, importQuizStoreBackup } from '../data/defaultQuizzes';
 
 interface LandingViewProps {
   onPlay: () => void;
@@ -15,6 +16,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onPlay, onEditor }) =>
   const [sfxVol, setSfxVol] = useState(() => sfx.getSfxVolume());
   const [musicVol, setMusicVol] = useState(() => sfx.getMusicVolume());
   const [unfocused, setUnfocused] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
 
   useEffect(() => {
     sfx.startLobbyBgm();
@@ -68,6 +70,28 @@ export const LandingView: React.FC<LandingViewProps> = ({ onPlay, onEditor }) =>
       setMusicMuted(false);
       sfx.setMusicMuted(false);
     }
+  };
+
+  const handleExportBackup = () => {
+    exportQuizStoreBackup();
+    setBackupNotice('Backup (.json) downloaded!');
+  };
+
+  const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = importQuizStoreBackup(
+        String(reader.result),
+        undefined,
+        file.name.replace(/\.json$/i, '')
+      );
+      setBackupNotice('error' in result ? result.error : result.message);
+      inputEl.value = '';
+    };
+    reader.readAsText(file);
   };
 
   return (
@@ -220,6 +244,27 @@ export const LandingView: React.FC<LandingViewProps> = ({ onPlay, onEditor }) =>
                 aria-label="Sound Effects Volume"
                 style={{ width: '100%', accentColor: 'var(--crimson)' }}
               />
+            </div>
+
+            {/* Offline Data Backup */}
+            <div style={{ paddingTop: 10, borderTop: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                OFFLINE DATA BACKUP
+              </span>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn btn-secondary btn-sm" style={{ flex: '1 1 140px' }} onClick={handleExportBackup}>
+                  Export Backup (.json)
+                </button>
+                <label className="btn btn-gold btn-sm" style={{ flex: '1 1 140px', cursor: 'pointer' }}>
+                  Import Backup (.json)
+                  <input type="file" accept=".json" style={{ display: 'none' }} onChange={handleImportBackup} />
+                </label>
+              </div>
+              {backupNotice && (
+                <div role="status" style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--emerald)' }}>
+                  {backupNotice}
+                </div>
+              )}
             </div>
           </div>
         )}

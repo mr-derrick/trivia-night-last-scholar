@@ -215,3 +215,62 @@ export function loadQuizStore(): QuizStore {
 export function saveQuizStore(store: QuizStore): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
 }
+
+export function exportQuizStoreBackup(store: QuizStore = loadQuizStore()): void {
+  const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `last-scholar-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function importQuizStoreBackup(
+  jsonText: string,
+  currentStore: QuizStore = loadQuizStore(),
+  fallbackTitle = 'Imported Quiz'
+): { nextStore: QuizStore; message: string; primaryId: string } | { error: string } {
+  try {
+    const raw = JSON.parse(jsonText);
+    if (raw && Array.isArray(raw.quizzes) && raw.quizzes.length > 0) {
+      const importedQuizzes = raw.quizzes
+        .map((q: any, i: number) => sanitizeQuiz(q, i))
+        .filter((q: Quiz | null): q is Quiz => q !== null);
+      if (importedQuizzes.length === 0) {
+        return { error: 'Invalid backup JSON: no valid quizzes found.' };
+      }
+      const byId = new Map(currentStore.quizzes.map((q) => [q.id, q]));
+      for (const q of importedQuizzes) {
+        byId.set(q.id, q);
+      }
+      const merged = Array.from(byId.values());
+      const nextActive =
+        typeof raw.activeQuizId === 'string' && byId.has(raw.activeQuizId)
+          ? raw.activeQuizId
+          : currentStore.activeQuizId;
+      const nextStore: QuizStore = { activeQuizId: nextActive, quizzes: merged };
+      saveQuizStore(nextStore);
+      return {
+        nextStore,
+        primaryId: importedQuizzes[0].id,
+        message: `Restored ${importedQuizzes.length} quiz${importedQuizzes.length === 1 ? '' : 'zes'} from backup!`
+      };
+    }
+    const candidate: any = Array.isArray(raw) ? { title: fallbackTitle, questions: raw } : raw;
+    const sanitized = sanitizeQuiz(candidate);
+    if (!sanitized) {
+      return { error: 'Invalid quiz JSON: needs a questions array.' };
+    }
+    sanitized.id = 'quiz-' + Date.now();
+    const nextStore: QuizStore = { ...currentStore, quizzes: [...currentStore.quizzes, sanitized] };
+    saveQuizStore(nextStore);
+    return {
+      nextStore,
+      primaryId: sanitized.id,
+      message: `Imported "${sanitized.title}"!`
+    };
+  } catch {
+    return { error: 'Could not read JSON file.' };
+  }
+}

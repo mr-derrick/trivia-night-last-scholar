@@ -1,6 +1,12 @@
 import React, { useState, useRef } from 'react';
 import { Quiz, QuizStore } from '../types';
-import { DEFAULT_FINAL_ROUNDS, loadQuizStore, sanitizeQuiz, saveQuizStore } from '../data/defaultQuizzes';
+import {
+  DEFAULT_FINAL_ROUNDS,
+  exportQuizStoreBackup,
+  importQuizStoreBackup,
+  loadQuizStore,
+  saveQuizStore
+} from '../data/defaultQuizzes';
 import { IconArrowLeft, IconCheck, IconPlus, IconTrash } from './Icons';
 import { parseOfflineQaText } from '../utils/questionGenerator';
 
@@ -115,15 +121,8 @@ export const EditorView: React.FC<EditorViewProps> = ({ onBack }) => {
   };
 
   const exportBackup = () => {
-    const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    const dateTag = new Date().toISOString().slice(0, 10);
-    a.download = `last-scholar-backup-${dateTag}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Full backup (.json) downloaded!');
+    exportQuizStoreBackup(store);
+    showToast('Backup (.json) downloaded!');
   };
 
   const importQuiz = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -132,47 +131,19 @@ export const EditorView: React.FC<EditorViewProps> = ({ onBack }) => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      try {
-        const raw = JSON.parse(String(reader.result));
-        if (raw && Array.isArray(raw.quizzes) && raw.quizzes.length > 0) {
-          const importedQuizzes = raw.quizzes
-            .map((q: any, i: number) => sanitizeQuiz(q, i))
-            .filter((q: Quiz | null): q is Quiz => q !== null);
-          if (importedQuizzes.length === 0) {
-            showToast('Invalid backup JSON: no valid quizzes found.');
-            return;
-          }
-          const byId = new Map(store.quizzes.map((q) => [q.id, q]));
-          for (const q of importedQuizzes) {
-            byId.set(q.id, q);
-          }
-          const merged = Array.from(byId.values());
-          const nextActive =
-            typeof raw.activeQuizId === 'string' && byId.has(raw.activeQuizId)
-              ? raw.activeQuizId
-              : store.activeQuizId;
-          const next: QuizStore = { activeQuizId: nextActive, quizzes: merged };
-          setSelectedId(importedQuizzes[0].id);
-          commitStore(next, `Restored ${importedQuizzes.length} quiz${importedQuizzes.length === 1 ? '' : 'zes'} from backup!`);
-          return;
-        }
-        const candidate: any = Array.isArray(raw)
-          ? { title: file.name.replace(/\.json$/i, ''), questions: raw }
-          : raw;
-        const sanitized = sanitizeQuiz(candidate);
-        if (!sanitized) {
-          showToast('Invalid quiz JSON: needs a questions array.');
-          return;
-        }
-        sanitized.id = 'quiz-' + Date.now();
-        const next: QuizStore = { ...store, quizzes: [...store.quizzes, sanitized] };
-        setSelectedId(sanitized.id);
-        commitStore(next, `Imported "${sanitized.title}"!`);
-      } catch {
-        showToast('Could not read JSON file.');
-      } finally {
-        inputEl.value = '';
+      const result = importQuizStoreBackup(
+        String(reader.result),
+        store,
+        file.name.replace(/\.json$/i, '')
+      );
+      if ('error' in result) {
+        showToast(result.error);
+      } else {
+        setStore(result.nextStore);
+        setSelectedId(result.primaryId);
+        showToast(result.message);
       }
+      inputEl.value = '';
     };
     reader.readAsText(file);
   };
@@ -188,7 +159,7 @@ export const EditorView: React.FC<EditorViewProps> = ({ onBack }) => {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-            Import .json
+            Import Backup (.json)
             <input type="file" accept=".json" style={{ display: 'none' }} onChange={importQuiz} />
           </label>
           {selectedQuiz && (
@@ -197,7 +168,7 @@ export const EditorView: React.FC<EditorViewProps> = ({ onBack }) => {
             </button>
           )}
           <button className="btn btn-secondary btn-sm" onClick={exportBackup} title="Download full backup of all quizzes">
-            Backup All .json
+            Export Backup (.json)
           </button>
           <button
             className="btn btn-gold btn-sm"
@@ -372,14 +343,14 @@ export const EditorView: React.FC<EditorViewProps> = ({ onBack }) => {
                     </div>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       <label className="btn btn-gold btn-sm" style={{ cursor: 'pointer' }}>
-                        Import .json
+                        Import Backup (.json)
                         <input type="file" accept=".json" style={{ display: 'none' }} onChange={importQuiz} />
                       </label>
                       <button className="btn btn-secondary btn-sm" onClick={exportQuiz}>
                         Export Quiz .json
                       </button>
                       <button className="btn btn-secondary btn-sm" onClick={exportBackup}>
-                        Export Full Backup .json
+                        Export Backup (.json)
                       </button>
                     </div>
                   </div>
